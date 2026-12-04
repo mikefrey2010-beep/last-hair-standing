@@ -12,4 +12,8 @@ contextBridge.exposeInMainWorld('lhsApp', {
   onUpdate: (cb) => ipcRenderer.on('lhs:update', (_e, st) => cb(st)),
   reload: () => ipcRenderer.send('lhs:reload'),
   appVersion: () => ipcRenderer.sendSync('lhs:appVersion'),
+  // Spielstand zusätzlich als Datei (userData\save.json) – übersteht Abstürze und hartes Beenden
+  saveAll: () => ipcRenderer.sendSync('lhs:saveAll'),            // {key: value} beim Start
+  saveSet: (k, v) => ipcRenderer.send('lhs:saveSet', k, v),      // einen Wert setzen
+  saveReplace: (obj) => ipcRenderer.sendSync('lhs:saveReplace', obj), // alles ersetzen (Import)
 });

@@ -108,6 +108,8 @@ function createWindow() {
   if (cfg.maximized && !win.isFullScreen()) win.maximize();
   win.loadFile(gameFile());
   win.once('ready-to-show', () => win.show());
+  if (process.env.LHS_TEST_JS) win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript(process.env.LHS_TEST_JS)
+    .then(r => console.log('[test]', JSON.stringify(r))).catch(e => console.log('[test] error', e.message)));
   if (process.env.LHS_DEBUG) win.webContents.on('did-finish-load', () => setTimeout(() => win && win.webContents.executeJavaScript('[GAME_VER, typeof updText==="function" ? updText() : "-"]')
     .then(r => console.log('[page]', JSON.stringify(r))).catch(e => console.log('[page] error', e.message)), 1500));
 
@@ -127,6 +129,20 @@ function createWindow() {
   });
   win.on('closed', () => { win = null; });
 }
+
+// ---------- Spielstand-Datei (userData\save.json) ----------
+// localStorage schreibt Chromium nur verzögert auf die Platte – wird die App hart beendet, ist der letzte Fortschritt weg.
+// Darum hält main.js eine Kopie und schreibt sie spätestens 0,3 s nach jeder Änderung (atomar: .tmp → umbenennen).
+const SAVE_F = () => path.join(app.getPath('userData'), 'save.json');
+let SAVE = null, saveTimer = null;
+function saveLoad() { if (SAVE) return SAVE; try { SAVE = JSON.parse(fs.readFileSync(SAVE_F(), 'utf8')); } catch (e) { SAVE = {}; } return SAVE; }
+function saveWrite() { clearTimeout(saveTimer); saveTimer = null; if (!SAVE) return;
+  try { fs.writeFileSync(SAVE_F() + '.tmp', JSON.stringify(SAVE)); fs.renameSync(SAVE_F() + '.tmp', SAVE_F()); } catch (e) {} }
+function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveWrite, 300); }
+ipcMain.on('lhs:saveAll', (e) => { e.returnValue = saveLoad(); });
+ipcMain.on('lhs:saveSet', (_e, k, v) => { if (typeof k !== 'string' || !k.startsWith('lhs_')) return; saveLoad()[k] = String(v); saveSoon(); });
+ipcMain.on('lhs:saveReplace', (e, obj) => { SAVE = {}; for (const k in obj || {}) if (k.startsWith('lhs_')) SAVE[k] = String(obj[k]); saveWrite(); e.returnValue = true; });
+app.on('before-quit', saveWrite);
 
 ipcMain.on('lhs:quit', () => { saveCfg(); app.quit(); });
 ipcMain.on('lhs:fullscreen', (_e, on) => { if (win) win.setFullScreen(!!on); });
