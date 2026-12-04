@@ -1,0 +1,3 @@
+# Die Update-Dateien müssen byte-genau so auf GitHub liegen, wie npm run release sie schreibt
+# (sonst stimmt die SHA-256-Prüfsumme in version.json nicht und die Apps lehnen das Update ab).
+release/** -text
