@@ -224,6 +224,17 @@
   .card p{margin:0 0 10px;color:#d3deea;line-height:1.5;font-size:14.5px}
   .card ul{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:7px;font-size:14px;color:#d3deea}
   .card p.win{color:#9fe6e0;font-weight:600}
+  .savebox{display:block;width:100%;box-sizing:border-box;height:64px;margin:10px 0;padding:8px 10px;resize:vertical;border-radius:10px;border:1px solid rgba(124,196,191,.35);background:rgba(10,18,34,.7);color:#d3deea;font:12px/1.35 ui-monospace,Consolas,monospace;word-break:break-all}
+  .savebox:focus{outline:none;border-color:#7cc4bf}
+  html:not(.is-app) .app-only{display:none!important}
+  /* Quit (app only): top left, same look as the "Created by" badge on the right */
+  .quit-tl{position:absolute;left:24px;top:18px;z-index:2;padding:6px 16px;border-radius:999px;background:rgba(13,27,42,.75);border:1px solid rgba(232,194,122,.55);
+    font:600 14px 'Segoe UI',system-ui,sans-serif;letter-spacing:.5px;color:#cfe3ff;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+  .quit-tl b{color:#e8c27a}
+  .quit-tl:hover,.quit-tl:focus-visible{background:rgba(124,196,191,.22);border-color:#7cc4bf;transform:translateY(-1px);outline:none}
+  .vol{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:#d3deea}
+  .vol input{flex:1;accent-color:#7cc4bf;cursor:pointer}
+  .vol b{min-width:42px;text-align:right;color:#e8c27a}
   kbd{display:inline-block;min-width:24px;padding:2px 7px;margin:0 2px;border-radius:6px;background:linear-gradient(#f8fafc,#cbd5e1);color:#0f172a;font:700 12.5px/1.6 system-ui;
       text-align:center;box-shadow:0 3px 0 #64748b}
   .pu{color:#d8a8ff}.go{color:#e8c27a}.gr{color:#8cc9b5}.kn{color:#ff8a8a}
@@ -407,6 +418,7 @@
 <div id="ui">
   <!-- MAIN MENU -->
   <section class="scr" id="scr-main">
+    <button class="quit-tl app-only" data-act="quit" title="Close the game">🚪 <b>Quit</b></button>
     <div class="creator" onclick="if(++creditN>=5) unlock('credits')">🎮 Created by <b>Mike</b></div>
     <h1 class="logo2" aria-label="Last Hair Standing">
       <span class="lg-top"><span>L</span><span>A</span><span>S</span><span>T</span><span class="lg-gap"></span><span>H</span><span>A</span><span class="lg-i">I<svg class="lg-hair" viewBox="0 0 40 90"><path d="M20 88 C6 62 34 44 18 24 C10 14 22 6 30 2"/></svg></span><span>R</span></span>
@@ -424,7 +436,7 @@
       </div>
       <div class="portrait"><canvas id="pt-villain" width="230" height="300"></canvas><div class="plate" style="--pc:var(--vacc,#ffd166)"><b id="pt-vname">EVIL SANTA</b><small id="pt-vmap">Ski Resort</small></div></div>
     </div>
-    <div class="foot">10 maps · 5 modes · tutorial · up to 6 players · keyboard, gamepad & touch · <span class="coins">🪙 <span id="main-coins">0</span></span></div>
+    <div class="foot">10 maps · 5 modes · tutorial · up to 6 players · keyboard, gamepad & touch · <span class="coins">🪙 <span id="main-coins">0</span></span> · <span id="main-ver"></span></div>
   </section>
 
   <!-- MODES -->
@@ -573,6 +585,8 @@
 //  Harry (WASD + E)  vs.  Bösewicht der Map (Pfeiltasten + Maus)
 //  Gespielt wird, bis einer fällt: Glatze (Bösewicht gewinnt) oder 0 HP (Harry gewinnt)
 // =====================================================================
+// GAME VERSION – raise it before every "npm run release" (the app's auto-update compares this number)
+const GAME_VER='1.2.0';
 const cv = document.getElementById('c');
 const mainCtx = cv.getContext('2d');
 let ctx = mainCtx;
@@ -670,20 +684,24 @@ function drawKnockAura(f){ const t=f.boosts?f.boosts.knock:0;
 }
 
 // ---------- Audio ----------
-let actx = null;
+let actx = null, sfxBus = null;
+// volumes 0..100 (Settings → Options → Audio)
+let volMusic=100, volSfx=100; // loaded from the store further down (next to perfMode)
+function sfxOut(){ if(!sfxBus){ sfxBus=actx.createGain(); sfxBus.connect(actx.destination); } sfxBus.gain.value=volSfx/100; return sfxBus; }
 function sound(type){
   if(mode==="host" && state!=="menu") netSnd.push(type); // the online guest hears the same sounds
+  if(volSfx<=0) return;
   try{
     if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
     const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
-    o.connect(g); g.connect(actx.destination); o.onended=()=>{ o.disconnect(); g.disconnect(); }; // Audio-Knoten freigeben (sonst wird es mit der Zeit laggy)
+    o.connect(g); g.connect(sfxOut()); o.onended=()=>{ o.disconnect(); g.disconnect(); }; // Audio-Knoten freigeben (sonst wird es mit der Zeit laggy)
     const env=(a,d)=>{ g.gain.setValueAtTime(a,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.start(t); o.stop(t+d+.02); };
     if(type==='bonk'){ o.type='square'; o.frequency.setValueAtTime(320,t); o.frequency.exponentialRampToValueAtTime(70,t+.18); env(.22,.22); }
     else if(type==='swing'){ o.type='sawtooth'; o.frequency.setValueAtTime(900,t); o.frequency.exponentialRampToValueAtTime(200,t+.12); env(.05,.13); }
     else if(type==='jump'){ o.type='triangle'; o.frequency.setValueAtTime(300,t); o.frequency.exponentialRampToValueAtTime(600,t+.1); env(.07,.12); }
     else if(type==='orb'){ o.type='sine'; o.frequency.setValueAtTime(700,t); o.frequency.exponentialRampToValueAtTime(1400,t+.15); env(.12,.18); }
     else if(type==='select'){ o.type='triangle'; o.frequency.setValueAtTime(500,t); env(.06,.08); }
-    else if(type==="win"){ o.disconnect(); g.disconnect(); [523,659,784,1046].forEach((f,i)=>{const o2=actx.createOscillator(),g2=actx.createGain();o2.onended=()=>{o2.disconnect();g2.disconnect();};o2.connect(g2);g2.connect(actx.destination);o2.type='triangle';o2.frequency.value=f;g2.gain.setValueAtTime(.15,t+i*.15);g2.gain.exponentialRampToValueAtTime(.001,t+i*.15+.3);o2.start(t+i*.15);o2.stop(t+i*.15+.32);}); }
+    else if(type==="win"){ o.disconnect(); g.disconnect(); [523,659,784,1046].forEach((f,i)=>{const o2=actx.createOscillator(),g2=actx.createGain();o2.onended=()=>{o2.disconnect();g2.disconnect();};o2.connect(g2);g2.connect(sfxOut());o2.type='triangle';o2.frequency.value=f;g2.gain.setValueAtTime(.15,t+i*.15);g2.gain.exponentialRampToValueAtTime(.001,t+i*.15+.3);o2.start(t+i*.15);o2.stop(t+i*.15+.32);}); }
   }catch(e){}
 }
 
@@ -832,6 +850,9 @@ const NOPAD={l:false,r:false,u:false,d:false};
 const touchPad={l:false,r:false,u:false,d:false};
 let touchMode=store.get('touch','auto');
 let perfMode=store.get('perf',false), showFps=store.get('fps',false), fpsN=0, fpsT=0, fpsVal=0;
+volMusic=store.get('volMusic',100); volSfx=store.get('volSfx',100);
+// display + gameplay options (Settings → Options)
+let renderQ=store.get('renderQ','native'), shakeOn=store.get('shakeOn',true), replayOn=store.get('replayOn',true);
 function drawFps(){ ctx.save(); ctx.font='bold 13px system-ui'; ctx.textAlign='left'; ctx.fillStyle='rgba(11,18,32,.75)'; ctx.fillRect(8,H-30,92,22); ctx.fillStyle=fpsVal>=55?'#7cc4bf':fpsVal>=40?'#e8c27a':'#d98b6f'; ctx.fillText(fpsVal+' FPS'+(perfMode?' · ⚡':''),14,H-14); ctx.restore(); }
 function touchOn(){ return touchMode==='on' || (touchMode==='auto' && !!window.matchMedia && matchMedia('(pointer: coarse)').matches); }
 // --- gamepads (standard layout: A=0 B=1 X=2 Y=3 LB=4 RB=5 LT=6 RT=7 Back=8 Start=9 D-pad=12..15) ---
@@ -896,7 +917,7 @@ addEventListener('keydown', e=>{
   if(keyTestOn && state==='menu'){ e.preventDefault(); if(code==='Escape'){ keyTestOn=false; heldKeys.clear(); renderHelp(); } return; } // key test: keys only show up
   if(state==='menu' && e.target && e.target.tagName==='BUTTON' && (code==='Space'||code==='Enter') && screen!=='setup') return; // let buttons handle their own keys
   if(screen==='brief'){ e.preventDefault(); if(code==='Enter'||code==='Space'||bindHit('kb1','jump',code)||bindHit('kb2','jump',code)) briefGo(); else if(code==='Escape'){ hideBrief(); backToMenu(); } else if(code==='ArrowDown'||code==='ArrowUp'||bindHit('kb1','down',code)){ $('brief-body').scrollTop+=code==='ArrowUp'?-80:80; } return; }
-  if(state==='menu' && e.target && e.target.tagName==='INPUT'){ if(code==='Escape'||code==='Enter') e.target.blur(); return; } // typing your name
+  if(state==='menu' && e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){ if(code==='Escape'||(code==='Enter'&&e.target.tagName==='INPUT')) e.target.blur(); return; } // typing your name / a save code
   if(state==='menu'){ uiKey(code,e); return; }
   if(paused){ e.preventDefault(); if(!e.repeat) pauseKey(code); return; }
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)) e.preventDefault();
@@ -1132,7 +1153,20 @@ const BG_DRAW = {
     ctx.fillStyle='#c9a227'; ctx.fillRect(0,466,W,6);
   },
 };
-function renderBG(t){ const c=document.createElement('canvas'); c.width=W; c.height=H; ctx=c.getContext('2d'); BG_DRAW[t.id](); ctx=mainCtx; return c; }
+function renderBG(t,s=1){ const c=document.createElement('canvas'); c.width=Math.round(W*s); c.height=Math.round(H*s); ctx=c.getContext('2d'); if(s!==1) ctx.scale(s,s); BG_DRAW[t.id](); ctx=mainCtx; return c; }
+// ---------- sharp rendering (HiDPI): the game canvas gets the real pixel size of the screen, drawing stays in 1280×720 coordinates ----------
+let RS=1, WC_S=1, BG_HI={key:'',c:null}, fitCW=0, fitDPR=0;
+function fitCanvas(){
+  const cw=cv.clientWidth, dpr=window.devicePixelRatio||1; fitCW=cw; fitDPR=dpr; if(!cw) return;
+  const nat=cw*dpr/W, s=renderQ==='low'?1:renderQ==='mid'?Math.min(nat,1.5):Math.min(nat,3);
+  const pw=Math.round(W*Math.max(1,s)), ph=Math.round(pw*H/W);
+  if(cv.width!==pw || cv.height!==ph){ cv.width=pw; cv.height=ph; }
+  RS=pw/W;
+  const ws=Math.min(2,Math.max(1,Math.round(RS*.9*4)/4)); // the level picture: up to 2× (bigger costs too much memory)
+  if(ws!==WC_S){ WC_S=ws; if(WC) buildWorldCache(); }
+}
+function bgImg(){ if(RS<1.05) return BGS[MAP]; const s=Math.min(2.5,RS), key=MAP+':'+s;
+  if(BG_HI.key!==key) BG_HI={key,c:renderBG(THEMES[MAP],s)}; return BG_HI.c; }
 
 // ---------- Wetter-Partikel (Bildschirm) ----------
 const flakes = Array.from({length:120},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2.3+.6,s:Math.random()+.4,p:Math.random()*6}));
@@ -1393,16 +1427,16 @@ function drawEdges(){
 const WC_PAD=700, WC_H=1000; let WC=null;
 function buildWorldCache(){
   if(!WC) WC=document.createElement('canvas');
-  WC.width=WORLD+2*WC_PAD; WC.height=WC_H;
-  const c=WC.getContext('2d'); c.clearRect(0,0,WC.width,WC.height);
-  ctx=c; ctx.save(); ctx.translate(WC_PAD,0);
+  WC.width=Math.round((WORLD+2*WC_PAD)*WC_S); WC.height=Math.round(WC_H*WC_S);
+  const c=WC.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,WC.width,WC.height);
+  ctx=c; ctx.save(); ctx.scale(WC_S,WC_S); ctx.translate(WC_PAD,0);
   GROUND_STYLE[TH.id](); drawDecor(false); ziplines.forEach(drawZipline); platforms.forEach(drawPlatform); ceilings.forEach(drawCeiling);
   ctx.restore(); ctx=mainCtx;
 }
 function drawWorldStatic(){
-  const half=W/2/cam.z, x0=Math.max(0,Math.floor(cam.x-half-4+WC_PAD)), x1=Math.min(WC.width,Math.ceil(cam.x+half+4+WC_PAD));
-  const y0=Math.max(0,Math.floor(GROUND-640/cam.z-4)), y1=Math.min(WC_H,Math.ceil(GROUND+80/cam.z+4));
-  if(x1>x0 && y1>y0) ctx.drawImage(WC,x0,y0,x1-x0,y1-y0,x0-WC_PAD,y0,x1-x0,y1-y0);
+  const half=W/2/cam.z, x0=Math.max(0,Math.floor(cam.x-half-4+WC_PAD)), x1=Math.min(WORLD+2*WC_PAD,Math.ceil(cam.x+half+4+WC_PAD));
+  const y0=Math.max(0,Math.floor(GROUND-640/cam.z-4)), y1=Math.min(WC_H,Math.ceil(GROUND+80/cam.z+4)), S=WC_S;
+  if(x1>x0 && y1>y0) ctx.drawImage(WC,x0*S,y0*S,(x1-x0)*S,(y1-y0)*S,x0-WC_PAD,y0,x1-x0,y1-y0);
   drawDecor(true);
   walls.forEach(drawWall);
   if(TH.chairs) drawChairs(); if(TH.dryers) drawDryers(); if(TH.belts) drawBelts();
@@ -1530,13 +1564,22 @@ function villainsSay(kind){ const Q=QUOTES[TH.id]; if(!Q) return;
 const RP_EVERY=3, RP_KEEP=90; // one snapshot every 3 frames, the last 4.5 s
 let rpBuf=[], replay=null, poseT=0; // poseT: the winners show their victory pose before the result screen appears
 const rpSnap=()=>({fs:fighters.map(packFighter),pr:projectiles.map(p=>packObj(p)),hz:hazards.map(h=>packObj(h)),ob:orbs.map(o=>packObj(o)),wa:walls.map(w=>packObj(w)),ds:dis?JSON.parse(JSON.stringify(dis)):null,cx:cam.x,cz:cam.z});
-function recordReplay(){ if(mode!=='local' || perfMode || gameMode==='tutorial' || gameT%RP_EVERY) return; rpBuf.push(rpSnap()); if(rpBuf.length>RP_KEEP) rpBuf.shift(); }
+function recordReplay(){ if(mode!=='local' || perfMode || !replayOn || gameMode==='tutorial' || gameT%RP_EVERY) return; rpBuf.push(rpSnap()); if(rpBuf.length>RP_KEEP) rpBuf.shift(); }
 function applySnap(s){ s.fs.forEach((d,i)=>{ if(fighters[i]) unpackFighter(fighters[i],d); }); projectiles=s.pr.map(o=>({...o})); hazards=s.hz.map(o=>({...o})); orbs=s.ob.map(o=>({...o})); walls=s.wa.map(o=>({...o})); dis=s.ds; }
-function startReplay(){ if(rpBuf.length<30 || mode!=='local' || gameMode==='tutorial' || perfMode){ rpBuf=[]; return; }
+function startReplay(){ if(rpBuf.length<30 || mode!=='local' || gameMode==='tutorial' || perfMode || !replayOn){ rpBuf=[]; return; }
   replay={i:0,k:0,snaps:rpBuf.slice(),end:rpSnap()}; rpBuf=[]; particles=[]; applySnap(replay.snaps[0]); }
 function tickReplay(){ replay.k++; for(const f of fighters) if(f.sayT>0) f.sayT--;
-  if(replay.k%4===0){ replay.i++; if(replay.i>=replay.snaps.length) return endReplay(); applySnap(replay.snaps[replay.i]); }
+  if(replay.k%4===0){ replay.i++; if(replay.i>=replay.snaps.length){ rpWatchedToEnd(); return endReplay(); } applySnap(replay.snaps[replay.i]); }
+  const b=replay.snaps[replay.i+1]; if(b) lerpSnap(replay.snaps[replay.i],b,(replay.k%4)/4); // smooth in-between frames (used to jump every 4th frame → looked laggy)
   updateCamera(); updateParticles(); }
+function lerpSnap(a,b,u){ const L=(p,q)=>p+(q-p)*u;
+  a.fs.forEach((d,i)=>{ const e=b.fs[i], f=fighters[i]; if(!f||!e) return;
+    if(Math.abs(e.x-d.x)<300 && Math.abs(e.y-d.y)<300){ f.x=L(d.x,e.x); f.y=L(d.y,e.y); } // no lerp across a respawn / teleport
+    for(const k of ['walk','vx','vy','swingT','angle']) if(typeof d[k]==='number' && typeof e[k]==='number') f[k]=L(d[k],e[k]); });
+  const objs=(list,A,B)=>{ if(A.length!==B.length) return; list.forEach((o,i)=>{ const p=A[i], q=B[i];
+    if(p && q && p.type===q.type && Math.abs(q.x-p.x)<200 && Math.abs(q.y-p.y)<200){ o.x=L(p.x,q.x); o.y=L(p.y,q.y); } }); };
+  objs(projectiles,a.pr,b.pr); objs(hazards,a.hz,b.hz); }
+function rpWatchedToEnd(){ const n=store.get('rpSeen',0)+1; store.set('rpSeen',n); if(n>=25) unlock('director'); }
 function endReplay(){ if(!replay) return; applySnap(replay.end); replay=null; particles=[]; for(const f of fighters) f.sayT=0; hudKey=''; poseT=150; }
 function drawPoseBanner(){ const w=[...new Set(fighters.filter(f=>f.team===winner).map(f=>POSE(f.pose).ic))].join(' ');
   ctx.save(); ctx.globalAlpha=Math.min(1,(150-poseT)/15); ctx.textAlign='center'; ctx.fillStyle='rgba(11,18,32,.6)'; roundRect(W/2-200,52,400,52,16); ctx.fill();
@@ -3234,6 +3277,15 @@ const ACHS=[
   {id:'wheel1',t:0,ic:'🎡',n:'Feeling Lucky',d:'Spin the Lucky Wheel.'},
   {id:'wheel25',t:1,ic:'🎰',n:'Wheel Regular',d:'Spin the Lucky Wheel 25 times.',p:L=>[L.wheel||0,25]},
   {id:'jackpot',t:3,ic:'💰',n:'Jackpot!',d:'Win the 500 coin jackpot on the Lucky Wheel.',h:'Keep spinning…'},
+  // --- save export / import
+  {id:'backup1',t:1,ic:'💾',n:'Safety First',d:'Export your save game (code or file).'},
+  {id:'moving',t:1,ic:'📦',n:'Moving Day',d:'Import a save game on this device.'},
+  {id:'backup5',t:2,ic:'🗄️',n:'Archivist',d:'Export your save game on 5 different days.',p:()=>[store.get('expDays',[]).length,5]},
+  {id:'timetravel',t:3,ic:'⏳',n:'Time Traveller',d:'Import a save game that is more than 30 days old.',h:'Some saves are worth keeping for a long time…'},
+  // --- settings, replay, app
+  {id:'tuner',t:1,ic:'🎛️',n:'Fine Tuner',d:'Change a display, an audio and a gameplay setting.',p:()=>[Object.keys(store.get('tuned',{})).length,3]},
+  {id:'director',t:2,ic:'🎬',n:"Director's Cut",d:'Watch 25 replays to the very end without skipping.',p:()=>[store.get('rpSeen',0),25]},
+  {id:'ragequit',t:3,ic:'🚪',n:'Rage Quit',d:'Quit the game right after losing a match.',h:'Sometimes you just have to leave…'},
 ];
 const LIFE0=()=>({matches:0,wins:0,heroWins:0,villWins:0,hair:0,dmg:0,abil:0,orbs:0,kos:0,jumps:0,wallj:0,slides:0,zips:0,laser:0,steals:0,daily:0,maps:[],
   laserKO:0,hits:0,secs:0,streak:0,bestStreak:0,loseStreak:0,wigWins:0,online:0,bossClears:0,bossHardWins:0,flawless:0,weekly:0,monthly:0,
@@ -3282,6 +3334,7 @@ function progressMatch(){
   const S=ST0(); for(const f of me){ const s=stOf(f); for(const k in S) S[k]+=s[k]||0; }
   const myTeams=new Set(me.map(f=>f.team)), won=myTeams.has(winner) && !(myTeams.size===2 && mode==='local' && false);
   const heroes=me.filter(f=>f instanceof Brille), vills=me.filter(f=>f instanceof Villain);
+  if(!won) lastLossAt=Date.now(); // for the "Rage Quit" secret
   const enemiesBots=fighters.filter(f=>!myTeams.has(f.team));
   const X={S,mode:gameMode,won,wonHero:winner==='hero'&&heroes.length>0,wonVill:winner==='villain'&&vills.length>0,
     heroLost:heroes.reduce((s,f)=>s+stOf(f).taken,0), villTaken:vills.reduce((s,f)=>s+stOf(f).taken,0),
@@ -3731,7 +3784,7 @@ function drawTutMarker(){
 }
 
 // ---------- Game flow ----------
-const BGS = THEMES.map(renderBG);
+const BGS = THEMES.map(t=>renderBG(t));
 let fighters=[], brille=null, villain=null, state='menu', winner='', menuSel=0, menuPan=0, myFi=0, roundT=0;
 let survT=0; // survival: frames survived (the only timer in the game)
 const fmtTime=fr=>{ const s=Math.floor(fr/60); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
@@ -4085,9 +4138,10 @@ function tick(){
 }
 function render(){
   syncOverBar();
+  const bg=bgImg(); ctx=mainCtx; ctx.setTransform(RS,0,0,RS,0,0); ctx.imageSmoothingQuality='high';
   ctx.save();
-  if(shake>0 && !perfMode) ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
-  ctx.drawImage(BGS[MAP],0,0); if(!perfMode){ drawAnimatedBG(); drawEasterEggs(); }
+  if(shake>0 && !perfMode && shakeOn) ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  ctx.drawImage(bg,0,0,W,H); if(!perfMode){ drawAnimatedBG(); drawEasterEggs(); }
   ctx.save(); ctx.translate(W/2,640); ctx.scale(cam.z,cam.z); ctx.translate(-cam.x,-GROUND);
   drawWorldStatic();
   if(state!=='menu'){
@@ -4120,8 +4174,10 @@ function frame(ts){
   let n=0; while(acc>=STEP && n<5){ tick(); acc-=STEP; n++;
     if(MODS.turbo && state==='play' && mode!=='guest' && !paused && (turboAcc+=.5)>=1){ turboAcc-=1; tick(); } } // Turbo modification: 1.5× speed
   if(n===5) acc=0;
-  fpsN++; if(ts-fpsT>=1000){ fpsVal=Math.round(fpsN*1000/(ts-fpsT)); fpsN=0; fpsT=ts; }
-  render();
+  if(cv.clientWidth!==fitCW || (window.devicePixelRatio||1)!==fitDPR) fitCanvas(); // window resized / fullscreen / moved to another screen
+  if(n>0){ // only draw when the game moved on – on 120/144-Hz screens this saves every 2nd–3rd frame
+    fpsN++; render(); }
+  if(ts-fpsT>=1000){ fpsVal=Math.round(fpsN*1000/(ts-fpsT)); fpsN=0; fpsT=ts; }
   requestAnimationFrame(frame);
 }
 
@@ -4239,7 +4295,8 @@ function mKick(t){ const o=actx.createOscillator(), g=actx.createGain(); o.frequ
   g.gain.setValueAtTime(.9,t); g.gain.exponentialRampToValueAtTime(.0001,t+.16); o.connect(g); g.connect(mGain); o.start(t); o.stop(t+.18); o.onended=()=>{ o.disconnect(); g.disconnect(); }; }
 function musicTick(){
   if(!actx || !musicOn || actx.state!=='running') return;
-  if(!mGain){ mGain=actx.createGain(); mGain.gain.value=.05; mGain.connect(actx.destination); }
+  if(!mGain){ mGain=actx.createGain(); mGain.connect(actx.destination); }
+  mGain.gain.value=.05*volMusic/100;
   const S=SONGS[curSong]||(SONGS[curSong]=buildSong(curSong)), spb=60/S.bpm/4;
   if(mNext<actx.currentTime) mNext=actx.currentTime+.03;
   while(mNext<actx.currentTime+.16){
@@ -4490,7 +4547,7 @@ const THUMBS=THEMES.map((t,i)=>{
   const sx=WC_PAD-60, sw=WORLD+120, sy=120, sh=600, k=480/sw, h=sh*k, y0=270-h-6;
   const gr=g.createLinearGradient(0,y0-30,0,270); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(.35,'rgba(0,0,0,.45)'); gr.addColorStop(1,'rgba(0,0,0,.6)');
   g.fillStyle=gr; g.fillRect(0,y0-30,480,300);
-  g.drawImage(WC,sx,sy,sw,sh,0,y0,480,h);
+  g.drawImage(WC,sx*WC_S,sy*WC_S,sw*WC_S,sh*WC_S,0,y0,480,h);
   g.fillStyle='#ddd'; walls.forEach(w=>g.fillRect((w.x+WC_PAD-sx)*k,y0+(GROUND-w.h-sy)*k,w.w*k+1,w.h*k));
   return c.toDataURL('image/jpeg',.85);
 });
@@ -5166,12 +5223,27 @@ const HELP={
   abilities:()=>THEMES.map(t=>`<div class="ab-map" style="--acc:${ACCENT[t.id]}"><h3>${t.vIcon} ${esc(t.name)} <small>vs. ${esc(t.villain)}</small></h3><div class="chips">${abilityChips(t)}</div></div>`).join('')
       +`<p class="note">The more damage an ability does, the rarer it is. The 👓 Glasses Laser (40 dmg) is the rarest one – and it works on every map.</p>`,
   options:()=>`<div class="cols">
-    <div class="card"><h3>🎵 Music</h3><p>Every map has its own tune.</p><button class="btn ${musicOn?'blue':''}" data-act="music">${musicOn?'🔊 Music: ON':'🔇 Music: OFF'}</button></div>
+    <div class="card"><h3>🖥️ Display</h3><p><b>Window mode</b>${window.lhsApp?' – the app remembers it for the next start':''}. <kbd>F11</kbd> also switches.</p>
+      <div class="opt-row">${[['full','🖥️ Fullscreen'],['win','🪟 Window']].map(([m,l])=>`<button class="chipbtn${(isFull()?'full':'win')===m?' on':''}" data-winmode="${m}">${l}</button>`).join('')}</div>
+      <p><b>Resolution</b> – how sharp the game is drawn.</p>
+      <div class="opt-row">${[['native','Native'],['mid','Balanced'],['low','720p']].map(([q,l])=>`<button class="chipbtn${renderQ===q?' on':''}" data-rq="${q}">${l}</button>`).join('')}</div>
+      <p class="note">Now: <b>${cv.width}×${cv.height}</b>. Native = sharpest, 720p = fastest on slow laptops.</p></div>
+    <div class="card"><h3>🔊 Audio</h3><p>Every map has its own tune.</p><button class="btn ${musicOn?'blue':''}" data-act="music">${musicOn?'🔊 Music: ON':'🔇 Music: OFF'}</button>
+      <label class="vol">🎵 Music <input type="range" min="0" max="100" step="5" value="${volMusic}" data-vol="music"><b>${volMusic}%</b></label>
+      <label class="vol">💥 Sounds <input type="range" min="0" max="100" step="5" value="${volSfx}" data-vol="sfx"><b>${volSfx}%</b></label></div>
+    <div class="card"><h3>🎮 Gameplay</h3><p>Small things that change how a match feels.</p>
+      <button class="btn ${shakeOn?'blue':''}" data-act="shaketoggle">${shakeOn?'📳 Screen shake: ON':'📴 Screen shake: OFF'}</button>
+      <button class="btn ${replayOn?'blue':''}" data-act="replaytoggle">${replayOn?'⏪ Replay after match: ON':'⏩ Replay after match: OFF'}</button></div>
     <div class="card"><h3>📱 Touch buttons</h3><p>On-screen buttons for phones and tablets. <b>Auto</b> shows them only on touch devices.</p>
       <div class="opt-row">${['auto','on','off'].map(m=>`<button class="chipbtn${touchMode===m?' on':''}" data-touch="${m}">${m.toUpperCase()}</button>`).join('')}</div></div>
     <div class="card"><h3>⚡ Performance</h3><p><b>Performance mode</b> for slower laptops: fewer particles, no weather, no animated background and no screen shake. The <b>FPS counter</b> shows how smooth the game runs (60 = perfect).</p><button class="btn ${perfMode?'blue':''}" data-act="perftoggle">${perfMode?'⚡ Performance mode: ON':'🎨 Performance mode: OFF'}</button> <button class="btn ${showFps?'blue':''}" data-act="fpstoggle">${showFps?'📈 FPS: ON':'📉 FPS: OFF'}</button></div>
     <div class="card"><h3>📖 How-to popup</h3><p>Explains the goal, your controls and the map's abilities before every match.</p><button class="btn ${briefOn?'blue':''}" data-act="brieftoggle">${briefOn?'📖 Popup: ON':'📕 Popup: OFF'}</button></div>
-    <div class="card"><h3>🪙 Coins</h3><p>You have <b class="coins">${coins()}</b> coins. Win: +30 · loss: +10 · each boss: +15 · each villain in Survival: +5.</p><button class="btn" data-go="shop">🛍️ Hair Shop</button></div></div>`,
+    <div class="card"><h3>🪙 Coins</h3><p>You have <b class="coins">${coins()}</b> coins. Win: +30 · loss: +10 · each boss: +15 · each villain in Survival: +5.</p><button class="btn" data-go="shop">🛍️ Hair Shop</button></div>
+    <div class="card span2"><h3>💾 Save game</h3><p>Take your progress to another browser, PC or the app: <b>export</b> it as a code or a file, then <b>import</b> it on the other side. Coins, items, levels, achievements, quests, album and settings all come along.</p>
+      <div class="opt-row"><button class="btn blue" data-act="save-copy">📋 Copy save code</button> <button class="btn blue" data-act="save-file">💾 Download save file</button></div>
+      <textarea id="save-code" class="savebox" spellcheck="false" placeholder="Your save code appears here – or paste a code to import it"></textarea>
+      <div class="opt-row"><button class="btn" data-act="save-load">📥 Import pasted code</button> <button class="btn" data-act="save-pick">📂 Import save file</button><input type="file" id="save-filein" accept=".lhs,.txt" hidden></div>
+      <p class="note">⚠️ Importing <b>replaces</b> the progress on this device. Export your current save first if you want to keep it.</p></div></div>`,
 };
 // key test (Settings → Controls): shows every key the keyboard reports as held right now
 const heldKeys=new Set(); let keyTestOn=false;
@@ -5284,6 +5356,8 @@ $('ui').addEventListener('click',e=>{
   if(D.eslot!==undefined){ cycleSlot(+D.eslot); return; }
   if(D.buye){ buyEmote(D.buye); return; }
   if(D.ttl!==undefined){ setTitle(D.ttl); return; }
+  if(D.winmode){ click(); setFull(D.winmode==='full'); tuned('d'); setTimeout(renderHelp,350); return; }
+  if(D.rq){ renderQ=D.rq; store.set('renderQ',renderQ); fitCanvas(); tuned('d'); click(); renderHelp(); return; }
   if(D.dye){ const [dev,d]=D.dye.split(':'); const r=roster.find(r=>r.dev===dev); if(r){ r.dye=cycleDye(r.dye||'natural',+d); click(); renderSetup(); } return; }
   const a=D.act; if(!a) return;
   if(a==='mods'){ openMods(); return; }
@@ -5296,6 +5370,12 @@ $('ui').addEventListener('click',e=>{
   if(a==='prestige'){ doPrestige(); return; }
   if(a==='brieftoggle'){ briefOn=!briefOn; store.set('brief',briefOn); click(); renderHelp(); return; }
   if(a==='perftoggle'){ perfMode=!perfMode; store.set('perf',perfMode); click(); renderHelp(); return; }
+  if(a==='quit'){ quitGame(); return; }
+  if(a==='shaketoggle'){ shakeOn=!shakeOn; store.set('shakeOn',shakeOn); tuned('g'); click(); renderHelp(); return; }
+  if(a==='replaytoggle'){ replayOn=!replayOn; store.set('replayOn',replayOn); tuned('g'); click(); renderHelp(); return; }
+  if(a==='save-copy'||a==='save-file'){ click(); saveExport(a==='save-file'?'file':'copy'); return; }
+  if(a==='save-load'){ click(); saveImport($('save-code').value); return; }
+  if(a==='save-pick'){ click(); $('save-filein').click(); return; }
   if(a==='fpstoggle'){ showFps=!showFps; store.set('fps',showFps); click(); renderHelp(); return; }
   if(a==='start') startFromMaps();
   else if(a==='mode-versus'){ click(); mode='local'; gameMode='versus'; showScreen('setup'); }
@@ -5350,9 +5430,22 @@ addEventListener('resize',fitUI); fitUI();
 // =====================================================================
 //  LOADING SCREEN: animated title scene → "press any key"
 // =====================================================================
-const SP={on:true,t:0,ready:false,fly:[],rings:[],gone:false,order:null,keep:null,shake:0};
+const SP={on:true,t:0,n:1,last:0,acc:0,ready:false,fly:[],rings:[],gone:false,order:null,keep:null,shake:0};
 const SH=new Brille(0,equipped(),MAX_HAIR,777); SH.face=1; SH.outfit=equippedO();
-const SP_LOAD=440; // frames until the last hair is left (~7 s)
+// auto-update status from the app (main.js) – shown at the bottom left of the loading screen
+let UPD=(window.lhsApp && lhsApp.updateState) ? lhsApp.updateState() : {s:'off'};
+if(window.lhsApp && lhsApp.onUpdate) lhsApp.onUpdate(st=>{ UPD=st;
+  if(st.s==='ready' && st.to!==GAME_VER && !SP.on) toast(`⬇️ Update v${st.to} downloaded – it starts with the next launch of the game.`); });
+const updBusy=()=>UPD.s==='checking'||UPD.s==='downloading';
+function updText(){ switch(UPD.s){
+  case 'checking': return '🔄 Checking for updates…';
+  case 'downloading': return `⬇️ Downloading update v${UPD.to}…`;
+  case 'ready': return UPD.to===GAME_VER ? `✅ Updated to v${GAME_VER}!` : `✅ Update v${UPD.to} ready – restarting…`;
+  case 'latest': return `✔ Up to date · v${GAME_VER}`;
+  case 'failed': return `⚠ Could not check for updates (offline?) · v${GAME_VER}`;
+  case 'dev': return `🛠 Dev version · v${GAME_VER}`;
+  default: return 'v'+GAME_VER; } }
+const SP_LOAD=450; // 60-Hz steps until the last hair is left (7.5 s) – then 1.5 s "phew" → ~9 s until "press any key"
 const SP_SHOUT=['NOOO!','MY HAIR!!','STOP IT!','WHY ME?!','NOT THE HAIR!','HEEELP!'];
 const SP_TIPS=['Tip: slide under low obstacles – or just walk in and crawl.','Tip: walls block lasers. Villains can smash them.','Tip: 3 purple orbs = 1 random ability.',
   'Tip: in the Wig Heist, snatch the wig when you have no ability.','Tip: jump again while touching a wall = wall jump.','Tip: Space is an extra jump key.'];
@@ -5413,8 +5506,8 @@ function drawSplash(){
     const hd=spHead(); SP.shake=10;
     SP.fly.push({x:hd.x+s.bx*SP_S,y:hd.y+s.by*SP_S,vx:2+Math.random()*5,vy:-5-Math.random()*5,r:Math.random()*6,vr:(Math.random()-.5)*.3,len:22+Math.random()*12,s}); }
   if(!panic) SH.hair=[]; // the last hair is drawn big on its own below
-  SH.inv=panic?8:0; SH.walk=panic?SH.walk+.5:0; SH.onGround=true; // panicking: arms up, "O" mouth, running on the spot
-  const jx=panic?(Math.random()-.5)*(2+SP.shake*.5):0, jy=panic?-Math.abs(Math.sin(t*.45))*8:0; if(SP.shake>0) SP.shake--;
+  SH.inv=panic?8:0; SH.walk=panic?SH.walk+.5*SP.n:0; SH.onGround=true; // panicking: arms up, "O" mouth, running on the spot
+  const jx=panic?(Math.random()-.5)*(2+SP.shake*.5):0, jy=panic?-Math.abs(Math.sin(t*.45))*8:0; if(SP.shake>0) SP.shake=Math.max(0,SP.shake-SP.n);
   g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(SP_HX,SP_FY+2,70,10,0,0,7); g.fill();
   g.save(); g.translate(SP_HX+jx,SP_FY+jy); g.scale(SP_S,SP_S); const ox=SH.x, oy=SH.y; SH.x=0; SH.y=0; SH.draw(); SH.x=ox; SH.y=oy; g.restore();
   const hd=spHead(); hd.x+=jx; hd.y+=jy;
@@ -5426,13 +5519,13 @@ function drawSplash(){
     const tx=hd.x+6, ty=hd.y-21*SP_S, sw=Math.sin(t*.06)*12; // THE last hair, standing proud and swaying
     g.strokeStyle='rgba(0,0,0,.35)'; g.lineWidth=9; g.lineCap='round'; g.beginPath(); g.moveTo(tx,ty); g.bezierCurveTo(tx-16,ty-34,tx+18+sw*.4,ty-62,tx+sw,ty-96); g.stroke();
     g.strokeStyle=hcol(SP.keep); g.lineWidth=6; g.stroke();
-    if(t%6===0) sparkleAt(tx+sw+(Math.random()-.5)*50,ty-90+(Math.random()-.5)*50,5,'#fff6c4'); }
+    if(Math.floor(t/6)!==Math.floor((t-SP.n)/6)) sparkleAt(tx+sw+(Math.random()-.5)*50,ty-90+(Math.random()-.5)*50,5,'#fff6c4'); }
   // flying strands: blown out to sea, splash in the water
-  SP.fly=SP.fly.filter(h=>{ h.vy+=.18; h.vx*=.995; h.x+=h.vx; h.y+=h.vy; h.r+=h.vr;
+  SP.fly=SP.fly.filter(h=>{ for(let k=0;k<SP.n;k++){ h.vy+=.18; h.vx*=.995; h.x+=h.vx; h.y+=h.vy; h.r+=h.vr; }
     if(h.y>600 && h.vy>0 && (h.x<370||h.x>910||h.y>650)){ SP.rings.push({x:h.x,y:Math.max(h.y,600),r:4,l:40}); return false; }
     if(h.x>W+40) return false;
     g.save(); g.translate(h.x,h.y); g.rotate(h.r); spStrand(g,h.len,hcol(h.s)); g.restore(); return true; });
-  SP.rings=SP.rings.filter(r=>{ r.r+=1.2; r.l--; g.strokeStyle=`rgba(220,240,255,${r.l/40})`; g.lineWidth=2; g.beginPath(); g.ellipse(r.x,r.y,r.r*1.8,r.r*.5,0,0,7); g.stroke(); return r.l>0; });
+  SP.rings=SP.rings.filter(r=>{ r.r+=1.2*SP.n; r.l-=SP.n; g.strokeStyle=`rgba(220,240,255,${r.l/40})`; g.lineWidth=2; g.beginPath(); g.ellipse(r.x,r.y,r.r*1.8,r.r*.5,0,0,7); g.stroke(); return r.l>0; });
   // speech bubble
   const say=panic ? SP_SHOUT[Math.floor(t/70)%SP_SHOUT.length] : '...phew. ONE left!';
   g.font=panic?'bold 34px Impact, system-ui':'bold 26px Impact, system-ui'; const tw=g.measureText(say).width, bx=hd.x+100, by=hd.y-120, bw=tw+40, bh=58;
@@ -5457,23 +5550,104 @@ function drawSplash(){
     g.fillStyle='rgba(255,255,255,.12)'; roundRect(390,688,500,12,6); g.fill();
     g.fillStyle=k>.42?'#2a9d8f':k>.17?'#f4a261':'#e63946'; roundRect(390,688,Math.max(12,500*k),12,6); g.fill();
   } else {
-    if(t>=SP_LOAD+90) SP.ready=true; // let the "phew, one left" moment breathe
+    if(t>=SP_LOAD+90 && (!updBusy() || t>SP_LOAD+90+900)) SP.ready=true; // let the "phew, one left" moment breathe (and wait up to 15 s for a running update)
     const a=SP.ready?.55+.45*Math.sin(t*.09):Math.min(1,(t-SP_LOAD)/20);
     g.globalAlpha=a; g.font='bold 30px Impact, system-ui'; g.fillStyle='#ffd166'; g.fillText(SP.ready?'PRESS ANY KEY TO START':'THE LAST HAIR IS STANDING!',640,694); g.globalAlpha=1;
   }
   g.font='14px system-ui'; g.fillStyle='rgba(255,255,255,.8)'; g.fillText(SP_TIPS[Math.floor(t/240)%SP_TIPS.length],640,186);
   g.textAlign='right'; g.font='14px system-ui'; g.fillStyle='rgba(255,255,255,.75)'; g.fillText('🎮 Created by Mike',W-18,H-14);
-  g.textAlign='left'; g.fillText(SP.ready?'keyboard · click · tap · gamepad':'',18,H-14);
+  g.textAlign='left'; if(SP.ready) g.fillText('keyboard · click · tap · gamepad',18,H-36);
+  const ut=updText(); g.font=(UPD.s==='downloading'||UPD.s==='ready'?'bold ':'')+'14px system-ui';
+  g.fillStyle=UPD.s==='ready'?'#9fe6e0':UPD.s==='downloading'?'#ffd166':UPD.s==='failed'?'rgba(255,200,160,.85)':'rgba(255,255,255,.75)'; g.fillText(ut,18,H-14);
+  if(UPD.s==='downloading'){ const w=g.measureText(ut).width, k=(t%60)/60; g.fillStyle='rgba(255,209,102,.35)'; g.fillRect(18,H-8,w,2); g.fillStyle='#ffd166'; g.fillRect(18+w*k*.8,H-8,w*.2,2); }
+  // update downloaded while the loading screen runs → load the new game file (the loading screen starts again, now on the new version)
+  if(UPD.s==='ready' && UPD.to!==GAME_VER && window.lhsApp && lhsApp.reload){ if(!SP.reloadAt) SP.reloadAt=t+90; else if(t>=SP.reloadAt && SP.reloadAt>0){ SP.reloadAt=-1; lhsApp.reload(); } }
   ctx=mainCtx;
 }
-function splashLoop(){ if(SP.gone) return; SP.t++; try{ drawSplash(); }catch(e){ ctx=mainCtx; closeSplash(); } requestAnimationFrame(splashLoop); }
+// runs in 60-Hz steps no matter how fast the monitor is (120/144 Hz used to make it 2–2.5× too fast)
+function splashLoop(ts){ if(SP.gone) return;
+  if(!SP.last) SP.last=ts; SP.acc+=Math.min(250,ts-SP.last); SP.last=ts;
+  let n=0; while(SP.acc>=STEP){ SP.acc-=STEP; n++; }
+  if(n){ SP.n=Math.min(n,6); SP.t+=SP.n; try{ drawSplash(); }catch(e){ ctx=mainCtx; closeSplash(); } }
+  requestAnimationFrame(splashLoop); }
 function splashPress(){ if(SP.ready) closeSplash(); }
-function closeSplash(){ if(!SP.on) return; SP.on=false; if(SP.t>=1800) setTimeout(()=>unlock('opening'),900); ensureAudio(); try{ click(); }catch(e){}
+function closeSplash(){ if(!SP.on) return; SP.on=false; if(SP.t>=1800) setTimeout(()=>unlock('opening'),900); setTimeout(runPendUnl,1300); ensureAudio(); try{ click(); }catch(e){}
   const s=$('splash'); s.classList.add('out'); setTimeout(()=>{ s.style.display='none'; SP.gone=true; },650); }
 addEventListener('keydown',e=>{ if(!SP.on) return; e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat) splashPress(); },true);
 $('splash').addEventListener('pointerdown',e=>{ e.preventDefault(); splashPress(); });
 
+// =====================================================================
+// SAVE EXPORT / IMPORT – all lhs_ keys as one code ("LHS2:" = deflate+base64, "LHS1:" = plain base64) or as a .lhs file with the same code
+// =====================================================================
+function lsKeys(){ const r=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith('lhs_')) r.push(k); } return r; }
+function saveCollect(){ const d={}; for(const k of lsKeys()) d[k.slice(4)]=localStorage.getItem(k); return d; }
+function b64e(u8){ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); }
+function b64d(s){ return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
+async function deflate(u8,pack){ if(typeof CompressionStream==='undefined') return null;
+  const S=pack?new CompressionStream('deflate-raw'):new DecompressionStream('deflate-raw');
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(S)).arrayBuffer()); }
+async function savePack(data){ const raw=new TextEncoder().encode(JSON.stringify({v:1,at:Date.now(),d:data}));
+  const z=await deflate(raw,true).catch(()=>null); return z?'LHS2:'+b64e(z):'LHS1:'+b64e(raw); }
+async function saveUnpack(code){ const m=/^LHS([12]):([A-Za-z0-9+/=]+)$/.exec(String(code||'').replace(/\s+/g,''));
+  if(!m) throw new Error('no save code'); let u8=b64d(m[2]);
+  if(m[1]==='2'){ u8=await deflate(u8,false); if(!u8) throw new Error('cannot unpack'); }
+  const o=JSON.parse(new TextDecoder().decode(u8));
+  if(!o || typeof o.d!=='object' || !o.d) throw new Error('bad save');
+  for(const k in o.d) if(typeof o.d[k]!=='string') throw new Error('bad save');
+  return o; }
+function saveApply(o){ const old=saveCollect();
+  try{ lsKeys().forEach(k=>localStorage.removeItem(k)); for(const k in o.d) localStorage.setItem('lhs_'+k,o.d[k]); }
+  catch(e){ lsKeys().forEach(k=>localStorage.removeItem(k)); for(const k in old) try{ localStorage.setItem('lhs_'+k,old[k]); }catch(e2){} throw e; } } // storage full → put the old save back
+async function saveExport(how){
+  unlock('backup1'); // before packing, so the exported save already contains these
+  const day=new Date().toISOString().slice(0,10), days=store.get('expDays',[]);
+  if(!days.includes(day)){ days.push(day); store.set('expDays',days.slice(-30)); }
+  if(days.length>=5) unlock('backup5');
+  let code; try{ code=await savePack(saveCollect()); }catch(e){ toast('❌ Export failed'); return; }
+  const ta=$('save-code'); if(ta) ta.value=code;
+  if(how==='file'){ const a=document.createElement('a'), url=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
+    a.href=url; a.download='last-hair-standing-'+new Date().toISOString().slice(0,10)+'.lhs'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000); toast('💾 Save file downloaded – keep it somewhere safe'); }
+  else { let ok=false; try{ await navigator.clipboard.writeText(code); ok=true; }catch(e){ if(ta){ ta.focus(); ta.select(); try{ ok=document.execCommand('copy'); }catch(e2){} } }
+    toast(ok?'📋 Save code copied – paste it somewhere safe':'📋 Your code is in the box – select it and press Ctrl+C'); }
+}
+async function saveImport(text){
+  if(!String(text||'').trim()){ toast('📋 Paste a save code into the box first'); return; }
+  let o; try{ o=await saveUnpack(text); }catch(e){ toast('❌ That is not a valid Last Hair Standing save'); return; }
+  const when=o.at?new Date(o.at).toLocaleString():'an unknown date';
+  if(!confirm(`Load the save from ${when}?\n\nThe progress on this device will be REPLACED.\nTip: export your current save first if you want to keep it.`)) return;
+  try{ saveApply(o); }catch(e){ toast('❌ Could not load the save (storage full?) – nothing was changed'); return; }
+  const p=['moving']; if(o.at && Date.now()-o.at>30*864e5) p.push('timetravel'); store.set('pendUnl',p);
+  toast('✅ Save loaded – restarting…'); setTimeout(()=>location.reload(),900);
+}
+function runPendUnl(){ const p=store.get('pendUnl',[]); if(!p.length) return; store.set('pendUnl',[]); p.forEach(id=>unlock(id)); }
+document.addEventListener('change',e=>{ if(e.target.id!=='save-filein') return; const f=e.target.files[0]; e.target.value='';
+  if(f) f.text().then(saveImport,()=>toast('❌ Could not read that file')); });
+
+// =====================================================================
+// DISPLAY / AUDIO / GAMEPLAY OPTIONS + APP (Electron: window.lhsApp from preload.js)
+// =====================================================================
+let lastLossAt=0;
+if(window.lhsApp) document.documentElement.classList.add('is-app');
+$('main-ver').textContent='v'+GAME_VER;
+function isFull(){ return window.lhsApp ? lhsApp.isFullscreen() : !!document.fullscreenElement; }
+function setFull(on){
+  if(window.lhsApp){ lhsApp.setFullscreen(on); return; }
+  try{ if(on && !document.fullscreenElement) document.documentElement.requestFullscreen(); else if(!on && document.fullscreenElement) document.exitFullscreen(); }catch(e){}
+}
+if(window.lhsApp && lhsApp.onFullscreen) lhsApp.onFullscreen(()=>{ if(screen==='help' && helpTab==='options') setTimeout(renderHelp,200); });
+document.addEventListener('fullscreenchange',()=>{ if(screen==='help' && helpTab==='options') renderHelp(); });
+function tuned(k){ const t=store.get('tuned',{}); if(!t[k]){ t[k]=1; store.set('tuned',t); } if(Object.keys(t).length>=3) unlock('tuner'); }
+function quitGame(){ if(!window.lhsApp) return; click();
+  const rage=Date.now()-lastLossAt<30000 && unlock('ragequit'); // just lost and straight out of here
+  setTimeout(()=>lhsApp.quit(), rage?2800:200); }
+document.addEventListener('input',e=>{ const k=e.target.dataset && e.target.dataset.vol; if(!k) return; const v=+e.target.value;
+  if(k==='music'){ volMusic=v; store.set('volMusic',v); } else { volSfx=v; store.set('volSfx',v); }
+  const b=e.target.nextElementSibling; if(b) b.textContent=v+'%'; tuned('a'); });
+document.addEventListener('change',e=>{ if(e.target.dataset && e.target.dataset.vol==='sfx') sound('select'); });
+
 showScreen('main');
+fitCanvas();
 requestAnimationFrame(splashLoop);
 requestAnimationFrame(frame);
 </script>

@@ -53,6 +53,14 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 | `last-hair-standing.html` | das ganze Spiel |
 | `CLAUDE.md` | diese Projekt-Doku |
 | `.gitignore` | Ausschlüsse für Git |
+| `package.json` | Electron + electron-builder (Skripte `start`, `icon`, `dist`) |
+| `main.js` | Electron-Hülle: Fenster (Vollbild/Fenster + Grösse in `userData/window.json`), F11, Links im Browser. Lädt `Desktop\Last Hair Standing\last-hair-standing.html`, wenn diese neuer ist als die eingebaute → Änderungen ohne Neuinstallation (nur auf Mikes PC) |
+| `tools/release.js` | `npm run release`: kopiert die HTML nach `release/` und schreibt `release/version.json` (Version, SHA-256) |
+| `release/` | veröffentlichte Spiel-Datei für das Auto-Update (wird nach GitHub gepusht) |
+| `preload.js` | Brücke `window.lhsApp` (quit, setFullscreen, isFullscreen, onFullscreen). Im Browser fehlt sie → `.app-only`-Elemente (Quit-Button) sind versteckt |
+| `tools/make-icon.js` | zeichnet das App-Icon per Canvas → `assets/icon.png` |
+| `assets/icon.png` | App-Icon (512×512, electron-builder macht daraus die .ico) |
+| `dist/` | Build-Ausgabe (nicht in Git): `Last-Hair-Standing-Setup-<version>.exe` |
 
 **Abschnitte in der HTML-Datei** (jeweils mit `// =====`-Überschriften, Zeilennummern ungefähr):
 - `<style>`: Menü-CSS
@@ -94,7 +102,18 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 
 - **Spielen:** `last-hair-standing.html` im Browser öffnen (Edge oder Chrome) per Doppelklick. Es muss **nichts installiert** werden.
 - **Online-Modus:** braucht Internet für PeerJS und den Signal-Server.
-- **Geplant:** eine Windows-App mit Electron. Dafür muss **Node.js (LTS)** installiert sein (siehe nächste Schritte).
+- **Windows-App (Electron):** braucht Node.js LTS (zuhause installiert: v26.14.0).
+  - Abhängigkeiten einmalig: `npm install`
+  - Testen ohne Installer: `npm start`
+  - Icon neu zeichnen: `npm run icon`
+  - Setup.exe bauen: `npm run dist` → `dist/Last-Hair-Standing-Setup-<version>.exe` (~115 MB, unsigniert → SmartScreen-Warnung)
+  - Vor einer neuen Setup.exe `version` in `package.json` erhöhen.
+- **Auto-Update (nur die Spiel-Datei, ~0,5 MB):** Die App liest beim Start `raw.githubusercontent.com/<owner>/<repo>/main/release/version.json` (Konfig: `lhsUpdate` in `package.json`). Ist die Version höher, lädt sie die HTML, prüft SHA-256 und `GAME_VER`, speichert sie in `userData\game\` und lädt sich im Ladebildschirm neu. Offline läuft die vorhandene Version.
+  - **Update veröffentlichen:** 1. `GAME_VER` oben im Script erhöhen, 2. `npm run release`, 3. `release/` committen und pushen.
+  - Eine neue Setup.exe braucht es nur, wenn sich `main.js`, `preload.js` oder Electron ändern.
+  - Neue `lhsApp`-Funktionen im Spiel immer mit `lhsApp.x &&` absichern (ältere Apps kennen sie nicht).
+  - Test-Schalter: `LHS_NO_DEV=1`, `LHS_USERDATA=<Ordner>`, `LHS_UPDATE_URL=<url>`, `LHS_DEBUG=1`.
+  - In PowerShell-Befehlen von Claude den PATH neu laden, falls `node` fehlt: `$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')`
 
 ## Testen (Hinweise für Claude)
 
@@ -111,7 +130,11 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 
 - **Spielinhalt:** alle 10 Maps, alle Modi, Bots, lokales Multiplayer bis 6 Spieler und Online-Lobby mit Code
 - **Systeme:** Shop und Kosmetik, Achievements, Quests, Saisonpass, Album, Prestige, Glücksrad, Replay und Siegerposen
-- **Einstellungen:** Performance-Modus und FPS-Anzeige (Settings → Options)
+- **Einstellungen (Settings → Options):** Display (Vollbild/Fenster, Auflösung `renderQ`: native/mid/low), Audio (Musik an/aus, Lautstärke `volMusic`/`volSfx`), Gameplay (`shakeOn`, `replayOn`), Performance-Modus, FPS-Anzeige
+- **HiDPI:** `fitCanvas()` setzt die Canvas auf echte Pixelgrösse (`RS`, max. 3×), `render()` beginnt mit `setTransform(RS…)`. Welt-Cache `WC` in `WC_S` (max. 2×), Hintergrund hochaufgelöst über `bgImg()`. `render()` läuft nur, wenn ein `tick()` lief.
+- **Ladebildschirm:** läuft in festen 60-Hz-Schritten (`SP.n`), ~9 s bis «Press any key» (`SP_LOAD=450` + 90)
+- **Replay:** interpoliert zwischen den Snapshots (`lerpSnap`), deshalb flüssig
+- **Speicherstand-Export/-Import** (Settings → Options → Save game): alle `lhs_`-Keys als Code (`LHS2:` = deflate+base64, `LHS1:` = base64) oder als `.lhs`-Datei mit demselben Code. Import ersetzt alles und lädt die Seite neu; Achievements danach über `pendUnl`/`runPendUnl()`.
 - **Hauptmenü:** Unten gibt es kleine Icon-Buttons für Wheel, Season, Album, Quests, Awards und Stats.
 
 ## Bekannte Bugs und offene Probleme
@@ -128,13 +151,10 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 
 ## Nächste Schritte (priorisiert)
 
-1. **Windows-App (.exe) mit Electron und electron-builder:** Setup.exe, App-Icon, Desktop- und Startmenü-Eintrag, eigenes Fenster.
-   - Node.js zuerst installieren und den User **vorher fragen**.
-   - Eine unsignierte .exe löst eine SmartScreen-Warnung aus («Weitere Informationen → Trotzdem ausführen»).
-2. **Speicherstand-Export und -Import** (Code oder Datei), weil die App ein eigenes `localStorage` hat.
-3. **Canvas in voller HiDPI-Auflösung zeichnen** (wie der Ladebildschirm) und dann die Performance prüfen.
-4. **Lag-Test in der App** mit der FPS-Anzeige.
-5. **Weitere Ideen**, die der User angetönt hat:
+1. **Windows-App vom User testen lassen:** v1.1.0 ist installiert. Noch offen: Spielstand-Import, Gamepad, Online-Modus in der App, HiDPI-Performance auf dem echten Bildschirm.
+2. **Auto-Update für Freunde** (optional): z. B. GitHub Releases + electron-updater oder die HTML von einer eigenen URL nachladen. Braucht ein GitHub-Konto des Users.
+3. **Lag-Test in der App** mit der FPS-Anzeige.
+4. **Weitere Ideen**, die der User angetönt hat:
    - Ideen 6 und 17 bis 20 aus der Ideenliste kommen eventuell später oder gar nicht (Fotomodus: nein).
    - Eigene oder CC0-Musikdateien einbauen, falls der User welche liefert.
 

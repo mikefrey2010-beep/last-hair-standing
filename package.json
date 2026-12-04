@@ -1,0 +1,52 @@
+{
+  "name": "last-hair-standing",
+  "productName": "Last Hair Standing",
+  "version": "1.2.0",
+  "description": "Last Hair Standing – 2D-Comic-Brawler für 2–6 Spieler",
+  "author": "Mike",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron tools/make-icon.js",
+    "dist": "electron-builder --win nsis",
+    "release": "node tools/release.js"
+  },
+  "lhsUpdate": {
+    "owner": "mikefrey2010-beep",
+    "repo": "last-hair-standing",
+    "branch": "main"
+  },
+  "build": {
+    "appId": "ch.mike.lasthairstanding",
+    "productName": "Last Hair Standing",
+    "copyright": "© Mike",
+    "directories": {
+      "buildResources": "assets",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "last-hair-standing.html",
+      "assets/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Last Hair Standing",
+      "artifactName": "Last-Hair-Standing-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
