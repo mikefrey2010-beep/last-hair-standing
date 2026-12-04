@@ -1,0 +1,32 @@
+# Node / Electron
+node_modules/
+dist/
+out/
+build/
+release/
+*.exe
+*.blockmap
+npm-debug.log*
+yarn-error.log*
+.npm/
+
+# Temporäre Dateien
+*.tmp
+*.bak
+*.log
+*~
+.cache/
+
+# Betriebssystem
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Lokale Claude-Einstellungen und Secrets
+.claude/settings.local.json
+.env
+.env.*
