@@ -12,6 +12,7 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 - **Bewegung:** Laufen, Springen, Walljump, Slide, Ziplines und Map-Gadgets wie Förderbänder, Friseurstühle oder Föhne.
 
 **Modi:**
+- Story «The Great Hair Heist» (13 Kapitel + Bonus-Kapitel, Comic-Seiten vor und nach jedem Kampf, 1–3 Sterne pro Kapitel)
 - Versus (1v1 bis 3v3)
 - Boss Rush
 - Survival (das ist der einzige Modus mit Timer)
@@ -19,7 +20,14 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 - Co-op Boss (nur online)
 - dazu ein interaktives Tutorial
 
-**10 Maps:** Ski Resort (snow), Forest, House, Hell, Underwater City (sea), City, Sketch, Heaven, Hairspray Factory, Barber Shop (Final Boss).
+**14 Maps:** Ski Resort (snow), Forest, House, Hell, Underwater City (sea), City, Sketch, Heaven, Hairspray Factory, Desert Tomb (desert, Treibsand), Space Station (space, wenig Schwerkraft + Startrampen), Big Top Circus (circus, Trampoline), Mirror Dimension (mirror, **geheim**: erst offen, wenn alle Geheimsterne gefunden sind, Spiegeltüren teleportieren), Barber Shop (Final Boss).
+
+**Jede Map gibt es in 3 Varianten** (Wetter-Chips in der Map-Auswahl und in der Online-Lobby): Tag, Nacht (dunkel, Licht nur um die Kämpfer, Laternen-Plattformen) und Sturm (Regen, Blitz + Donner, Windböen, Gerüst-Plattformen).
+
+**Weitere Spielsysteme:**
+- **Zuschauer-Wetten** (nur lokales Versus): Wer schon draussen ist, setzt Coins auf das Team, das die Runde gewinnt. Die Quote ändert sich live.
+- **Dynamische Musik:** Ist jemand fast «BALD» oder fast K.O., wird die Musik schneller, lauter und hat mehr Schlagzeug (`musicHeat`).
+- **Comic-Kill-Cam:** Nach der Zeitlupe friert der entscheidende Treffer als Comic-Panel mit «KRAWUMM!» ein (abschaltbar in Settings → Options → Gameplay).
 
 **Ab 1 Minute pro Runde:**
 - Alle 25 s kommt eine Naturkatastrophe, die zur Map passt.
@@ -38,7 +46,7 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 
 ## Technik
 
-- **Eine einzige Datei:** `last-hair-standing.html`, rund 5500 Zeilen. HTML, CSS und reines JavaScript ohne Framework und ohne Build-Schritt.
+- **Eine einzige Datei:** `last-hair-standing.html`, rund 6400 Zeilen (~615 KB). HTML, CSS und reines JavaScript ohne Framework und ohne Build-Schritt.
 - **Grafik:** Canvas 2D, intern 1280×720 Pixel und skaliert. Alles wird per Code gezeichnet, es gibt keine Bilddateien.
 - **Spiel-Loop:** `frame()` läuft über `requestAnimationFrame` und ruft `tick()` mit fester Rate auf (60 Hz, über acc/STEP) und dazu `render()`.
 - **Audio:** Web Audio API. Jede Map hat ihre eigene, per Code erzeugte Chiptune.
@@ -92,11 +100,15 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 **Eine neue Map braucht Einträge in allen nach Theme sortierten Objekten:**
 - `AB_SET`, `THEMES`, `BG_DRAW`, `GROUND_STYLE`, `PLAT_COL`
 - Zipline-Farbe, `ARM_COL`/`HAND_COL`
-- `VILLAIN_BODY`, `WEAPON`, `THROW_DRAW`, `SHOT_DRAW`, `TRAP_DRAW`
+- `VILLAIN_BODY`, `WEAPON`, `THROW_DRAW` (nur bei `lob`), `SHOT_DRAW`, `TRAP_DRAW`, `POLE_DRAW` (nur bei `dash`)
 - `HEAD_TOP`/`EYE_Y`, `SONG_DEF`, `ACCENT`
 - `DISASTERS`, `QUOTES`
+- schöner, aber nicht Pflicht: eigene Zweige in `drawWall`, `drawCeiling`, `drawEdges` und neue Deko-Arten in `drawDecor`
+- Map-Gadgets in `THEMES` (z. B. `sand`, `pads`, `tramps`, `mirrors`, `grav`/`jumpK`) → Logik in `updateNewGadgets()`, Zeichnen in `drawNewGadgets()`
 
-**Die Barber-Map muss in `THEMES` immer an LETZTER Stelle stehen**, weil der Final Boss über `BOSS_N()=THEMES.length-1` bestimmt wird.
+**Die Barber-Map muss in `THEMES` immer an LETZTER Stelle stehen.** Der Boss Rush nimmt alle Maps ausser denen mit `hidden:1` (`BOSS_MAPS()`, `BOSS_N()=BOSS_MAPS().length-1`). Die geheime Mirror-Map steht direkt vor Barber. Gesperrte Maps: `mapOpen(i)` / `mirrorOpen()`.
+
+**Story-Modus:** Daten in `STORY` (Map, Wetter, Titel, Tipp, `intro`/`outro` = Comic-Seiten). Ein Panel ist `pnl(bg, cast, caption, bubbles, {night, sepia, tint, fx})`, die Figuren sind `sH()` (Harry), `sV(themeId)` (Bösewicht) und `sE()` (Emoji). Gezeichnet werden die echten Spielfiguren (`drawComicPanel`). Fortschritt in `store 'story'` (`stars` pro Kapitel). Während eines Story-Kampfs ist `storyRun` gesetzt (`gameMode` bleibt `'versus'`).
 
 ## Starten
 
@@ -118,7 +130,8 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 ## Testen (Hinweise für Claude)
 
 - **Kein Node.js und kein Python auf dem Arbeitslaptop.** Zuhause ist es nach der Installation vorhanden.
-- **Im Claude-Browser-Pane** wird die Datei als `data:`-URL geladen, deshalb gibt es kein `localStorage` und kein Netzwerk.
+- **Die Datei ist grösser als 512 KB** und kann deshalb nicht mehr direkt im Claude-Browser-Pane geöffnet werden. Zuhause: einen kleinen Node-Static-Server (z. B. im Scratchpad) per `preview_start` starten und `http://localhost:<port>` öffnen (dort gibt es echtes `localStorage`), oder in Electron mit `LHS_TEST_JS` + `LHS_USERDATA=<Testordner>` testen.
+- **Im Claude-Browser-Pane als `data:`-URL** (alter Weg) gibt es kein `localStorage` und kein Netzwerk.
   - `store` per Mock ersetzen: `const M={}; store.get=(k,d)=>k in M?JSON.parse(M[k]):d; store.set=(k,v)=>{M[k]=JSON.stringify(v)}`
   - Ladebildschirm ausblenden: `SP.on=false; document.getElementById('splash').style.display='none'`
 - **Syntax prüfen:** `new Function(scriptText)`.
@@ -128,7 +141,8 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 
 ## Was fertig ist und funktioniert
 
-- **Spielinhalt:** alle 10 Maps, alle Modi, Bots, lokales Multiplayer bis 6 Spieler und Online-Lobby mit Code
+- **Spielinhalt:** alle 14 Maps in je 3 Wettervarianten, alle Modi inkl. Story, Bots, lokales Multiplayer bis 6 Spieler und Online-Lobby mit Code
+- **v1.4.0** (Story, 4 neue Maps, Varianten, Wetten, dynamische Musik, Kill-Cam, ~30 neue Achievements, neue Quests): getestet mit Bots auf allen Maps × Varianten, Story-Kämpfe, Wetten und Freischaltung. **Noch nicht veröffentlicht** (`npm run release` + Push fehlt).
 - **Systeme:** Shop und Kosmetik, Achievements, Quests, Saisonpass, Album, Prestige, Glücksrad, Replay und Siegerposen
 - **Einstellungen (Settings → Options):** Display (Vollbild/Fenster, Auflösung `renderQ`: native/mid/low), Audio (Musik an/aus, Lautstärke `volMusic`/`volSfx`), Gameplay (`shakeOn`, `replayOn`), Performance-Modus, FPS-Anzeige
 - **HiDPI:** `fitCanvas()` setzt die Canvas auf echte Pixelgrösse (`RS`, max. 3×), `render()` beginnt mit `setTransform(RS…)`. Welt-Cache `WC` in `WC_S` (max. 2×), Hintergrund hochaufgelöst über `bgImg()`. `render()` läuft nur, wenn ein `tick()` lief.
@@ -155,7 +169,8 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 2. **Auto-Update für Freunde** (optional): z. B. GitHub Releases + electron-updater oder die HTML von einer eigenen URL nachladen. Braucht ein GitHub-Konto des Users.
 3. **Lag-Test in der App** mit der FPS-Anzeige.
 4. **Weitere Ideen**, die der User angetönt hat:
-   - Ideen 6 und 17 bis 20 aus der Ideenliste kommen eventuell später oder gar nicht (Fotomodus: nein).
+   - Aus der zweiten Ideenliste umgesetzt: 6, 7, 9, 12, 15, 23, 24. **Nicht gewünscht:** 8 (Bösewicht-Phasen auf allen Maps) und alle übrigen Ideen der Liste.
+   - Ideen 6 und 17 bis 20 aus der ersten Ideenliste kommen eventuell später oder gar nicht (Fotomodus: nein).
    - Eigene oder CC0-Musikdateien einbauen, falls der User welche liefert.
 
 ## Wichtige Entscheidungen
