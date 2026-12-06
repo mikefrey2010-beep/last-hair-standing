@@ -28,6 +28,15 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 - **Zuschauer-Wetten** (nur lokales Versus): Wer schon draussen ist, setzt Coins auf das Team, das die Runde gewinnt. Die Quote ändert sich live.
 - **Dynamische Musik:** Ist jemand fast «BALD» oder fast K.O., wird die Musik schneller, lauter und hat mehr Schlagzeug (`musicHeat`).
 - **Comic-Kill-Cam:** Nach der Zeitlupe friert der entscheidende Treffer als Comic-Panel mit «KRAWUMM!» ein (abschaltbar in Settings → Options → Gameplay).
+- **Doppelsprung-Orb** (blau, ⇈, selten: erstmals nach 20 s, `ORB_TYPES.dj`): Doppelsprung für den Rest der Runde, für alle nehmbar.
+- **Kisten** (`props`): 3 pro Runde, Holzkisten mit Map-Symbol. Bösewicht-Schläge, Fähigkeiten, Lawinen und Slides zerstören sie, oft liegt ein Orb drin. Sie kommen nach 40 s wieder.
+- **Bewegliche Plattformen** (`THEMES.movers`, Position aus `envT`): Aufzug in der City, Wolke im Himmel, fliegender Teppich in der Wüste. `carryMovers()` trägt die Kämpfer mit.
+- **Map-Events** (`mapEv`, erstmals nach 45 s, dann alle 75–120 s): Ufo beamt jemanden kurz hoch, Schlitten (Ski Resort) oder Ballon wirft Geschenk-Orbs ab.
+- **Saisonale Deko** (`seasonDeco()`, abschaltbar unter Display): Dezember Lichterketten + Schnee, 20.10.–2.11. Kürbisse + Fledermäuse, Juli/August Konfetti + Wasserbälle.
+- **Kamera-Effekte:** Bei grossen Treffern (ab 25 Schaden, Knockback, Doppeltreffer) kurzer Hit-Stop (`hitStop`), Zoom-Punch (`camPunch`, nur mit Screen Shake) und ein Ring.
+- **Seltene Sprüche** (`RARE_LINES`, ca. 1 von 90 Treffern): goldene Sprechblase.
+- **Handicap** (lokales Versus, pro Spieler 50–150 % Haare/HP, `HC_STEPS`).
+- **Trophäenschrank** (Trophies → Trophy Shelf): alle Achievements als Pokale auf Holzbrettern, anklicken = polieren.
 
 **Ab 1 Minute pro Runde:**
 - Alle 25 s kommt eine Naturkatastrophe, die zur Map passt.
@@ -143,6 +152,7 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 
 - **Spielinhalt:** alle 14 Maps in je 3 Wettervarianten, alle Modi inkl. Story, Bots, lokales Multiplayer bis 6 Spieler und Online-Lobby mit Code
 - **v1.4.0** (Story, 4 neue Maps, Varianten, Wetten, dynamische Musik, Kill-Cam, ~30 neue Achievements, neue Quests): getestet mit Bots auf allen Maps × Varianten, Story-Kämpfe, Wetten und Freischaltung. Veröffentlicht am 5.12.2026.
+- **v1.5.0 (veröffentlicht 6.12.2026):** Doppelsprung-Orb, Kisten, bewegliche Plattformen, Map-Events, saisonale Deko, Kamera-Effekte, seltene Sprüche, Handicap, Trophäenschrank, 16 neue Achievements, 6 neue Quests.
 - **v1.4.1 (veröffentlicht 6.12.2026):** Hauptmenü-Knöpfe gleich breit (Grid, Badges als Ecken-Bubbles), Regen aus zufälligen Einzeltropfen mit Spritzern (`drawRain`).
 - **Systeme:** Shop und Kosmetik, Achievements, Quests, Saisonpass, Album, Prestige, Glücksrad, Replay und Siegerposen
 - **Einstellungen (Settings → Options):** Display (Vollbild/Fenster, Auflösung `renderQ`: native/mid/low), Audio (Musik an/aus, Lautstärke `volMusic`/`volSfx`), Gameplay (`shakeOn`, `replayOn`), Performance-Modus, FPS-Anzeige
@@ -170,6 +180,7 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 2. **Auto-Update für Freunde** (optional): z. B. GitHub Releases + electron-updater oder die HTML von einer eigenen URL nachladen. Braucht ein GitHub-Konto des Users.
 3. **Lag-Test in der App** mit der FPS-Anzeige.
 4. **Weitere Ideen**, die der User angetönt hat:
+   - Aus der dritten Ideenliste umgesetzt: 1, 6, 7, 8, 9, 19, 21, 25, 26 (6 und 8 bewusst sparsam). Die übrigen nicht gewünscht.
    - Aus der zweiten Ideenliste umgesetzt: 6, 7, 9, 12, 15, 23, 24. **Nicht gewünscht:** 8 (Bösewicht-Phasen auf allen Maps) und alle übrigen Ideen der Liste.
    - Ideen 6 und 17 bis 20 aus der ersten Ideenliste kommen eventuell später oder gar nicht (Fotomodus: nein).
    - Eigene oder CC0-Musikdateien einbauen, falls der User welche liefert.
