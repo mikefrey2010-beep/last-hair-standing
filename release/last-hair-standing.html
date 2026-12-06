@@ -341,9 +341,13 @@
   .cfx{position:absolute;font:900 34px Impact,sans-serif;color:#ffd166;-webkit-text-stroke:2px #111;text-shadow:4px 4px 0 #111;transform:rotate(-12deg);pointer-events:none}
   .comic-nav{display:flex;gap:14px;justify-content:center;align-items:center}
   .comic-nav .note{min-width:200px}
-  .sub-btns{display:flex;gap:12px}
-  .small-btn{flex:1;padding:11px 8px;font-size:14.5px;white-space:nowrap}
-  .icon-btns{display:flex;gap:10px;justify-content:center}
+  .sub-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .small-btn{min-width:0;padding:11px 6px;font-size:14.5px;white-space:nowrap}
+  #scr-main .sub-btns .small-btn{position:relative;overflow:visible;font-size:14px;letter-spacing:.2px}
+  #scr-main .sub-btns .badge{position:absolute;top:-9px;right:-7px;margin:0;font-size:11px;padding:1px 7px;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  #scr-main .sub-btns .badge:empty{display:none}
+  .icon-btns{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;justify-items:stretch}
+  #scr-main .icon-btns .icon-btn{width:auto}
   #scr-main .icon-btn{position:relative;width:64px;height:58px;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;line-height:1;border-radius:14px;border:3px solid rgba(10,5,25,.75);--c1:#3d465e;--c2:#2a3144;--c3:#121622;box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 4px 0 var(--c3),0 8px 16px rgba(0,0,0,.35)}
   #scr-main .icon-btn small{font:700 10.5px Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.3px;margin-top:4px;color:#dbe7f5}
   #scr-main .icon-btn .badge{position:absolute;top:-8px;right:-8px;margin:0}
@@ -652,7 +656,7 @@
 //  Gespielt wird, bis einer fällt: Glatze (Bösewicht gewinnt) oder 0 HP (Harry gewinnt)
 // =====================================================================
 // GAME VERSION – raise it before every "npm run release" (the app's auto-update compares this number)
-const GAME_VER='1.4.0';
+const GAME_VER='1.4.1';
 const cv = document.getElementById('c');
 const mainCtx = cv.getContext('2d');
 let ctx = mainCtx;
@@ -1861,6 +1865,26 @@ function updateVariant(){
   if(envT%600===2) sound('thunder');
 }
 let NIGHT_C=null;
+// rain: every drop has its own random position, length, speed and brightness; it splashes where it lands
+const RAIN=[], SPLASH=[]; let rainT=-1;
+function newDrop(d,top){ d.x=Math.random()*(W+240)-120; d.y=top?-Math.random()*80-20:Math.random()*H; d.z=.35+Math.random()*.65; d.v=(14+Math.random()*10)*d.z; d.l=(9+Math.random()*13)*d.z;
+  d.end=H*(.72+Math.random()*.28); return d; }
+function drawRain(wind){
+  if(!RAIN.length) for(let i=0;i<170;i++) RAIN.push(newDrop({},false));
+  const steps=rainT<0?0:Math.min(3,gameT-rainT); rainT=gameT; const sx=-1.2+wind*-5.5;
+  for(let s=0;s<steps;s++){ for(const d of RAIN){ d.x+=sx*d.z; d.y+=d.v;
+      if(d.y>d.end){ if(d.z>.6 && SPLASH.length<60) SPLASH.push({x:d.x,y:d.end,t:0,z:d.z}); newDrop(d,true); }
+      if(d.x<-130) d.x+=W+250; else if(d.x>W+130) d.x-=W+250; }
+    for(const p of SPLASH) p.t++; }
+  for(let i=SPLASH.length-1;i>=0;i--) if(SPLASH[i].t>9) SPLASH.splice(i,1);
+  ctx.save(); ctx.lineCap='round';
+  for(const band of [[0,.55,1,'rgba(170,190,225,.28)'],[.55,.8,1.3,'rgba(190,208,238,.42)'],[.8,1.01,1.7,'rgba(210,225,250,.6)']]){ // far → near
+    ctx.strokeStyle=band[3]; ctx.lineWidth=band[2]; ctx.beginPath();
+    for(const d of RAIN){ if(d.z<band[0]||d.z>=band[1]) continue; const k=d.l/d.v; ctx.moveTo(d.x,d.y); ctx.lineTo(d.x-sx*d.z*k,d.y-d.l); } ctx.stroke(); }
+  ctx.strokeStyle='rgba(210,225,250,.55)'; ctx.lineWidth=1.2; ctx.beginPath();
+  for(const p of SPLASH){ const r=2+p.t*1.3*p.z; ctx.moveTo(p.x-r,p.y); ctx.quadraticCurveTo(p.x,p.y-r*.9,p.x+r,p.y); } ctx.stroke();
+  ctx.restore();
+}
 function drawVariantFX(){
   if(VAR==='day') return;
   const sx=x=>(x-cam.x)*cam.z+W/2, sy=y=>(y-GROUND)*cam.z+640, z=cam.z;
@@ -1883,9 +1907,8 @@ function drawVariantFX(){
   }
   // storm: dark sky, rain, wind, lightning
   ctx.fillStyle='rgba(18,26,44,.38)'; ctx.fillRect(0,0,W,H);
-  const w=STORM_WIND(), sl=-4+w*-10;
-  if(!perfMode){ ctx.strokeStyle='rgba(185,205,235,.42)'; ctx.lineWidth=1.4; ctx.beginPath();
-    for(let i=0;i<110;i++){ const x=((i*137.7+gameT*(3+w*-6))%(W+200)+W+200)%(W+200)-100, y=(i*71.3+gameT*21)%(H+40)-20; ctx.moveTo(x,y); ctx.lineTo(x+sl,y+18); } ctx.stroke(); }
+  const w=STORM_WIND();
+  if(!perfMode) drawRain(w);
   const ph=envT%600;
   if(ph<26){ const a=ph<6?.55:ph<10?.1:ph<16?.4:Math.max(0,.3-(ph-16)*.03); ctx.fillStyle=`rgba(235,240,255,${a})`; ctx.fillRect(0,0,W,H);
     if(ph<16){ const R=rng(Math.floor(envT/600)+5); let x=200+R()*880, y=0; ctx.strokeStyle='rgba(255,255,240,.95)'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x,y);

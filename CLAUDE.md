@@ -142,7 +142,8 @@ Ein 2D-Plattform-Brawler (Party-Fighter) im Comic-Stil für 2–6 Spieler.
 ## Was fertig ist und funktioniert
 
 - **Spielinhalt:** alle 14 Maps in je 3 Wettervarianten, alle Modi inkl. Story, Bots, lokales Multiplayer bis 6 Spieler und Online-Lobby mit Code
-- **v1.4.0** (Story, 4 neue Maps, Varianten, Wetten, dynamische Musik, Kill-Cam, ~30 neue Achievements, neue Quests): getestet mit Bots auf allen Maps × Varianten, Story-Kämpfe, Wetten und Freischaltung. **Noch nicht veröffentlicht** (`npm run release` + Push fehlt).
+- **v1.4.0** (Story, 4 neue Maps, Varianten, Wetten, dynamische Musik, Kill-Cam, ~30 neue Achievements, neue Quests): getestet mit Bots auf allen Maps × Varianten, Story-Kämpfe, Wetten und Freischaltung. Veröffentlicht am 5.12.2026.
+- **v1.4.1 (veröffentlicht 6.12.2026):** Hauptmenü-Knöpfe gleich breit (Grid, Badges als Ecken-Bubbles), Regen aus zufälligen Einzeltropfen mit Spritzern (`drawRain`).
 - **Systeme:** Shop und Kosmetik, Achievements, Quests, Saisonpass, Album, Prestige, Glücksrad, Replay und Siegerposen
 - **Einstellungen (Settings → Options):** Display (Vollbild/Fenster, Auflösung `renderQ`: native/mid/low), Audio (Musik an/aus, Lautstärke `volMusic`/`volSfx`), Gameplay (`shakeOn`, `replayOn`), Performance-Modus, FPS-Anzeige
 - **HiDPI:** `fitCanvas()` setzt die Canvas auf echte Pixelgrösse (`RS`, max. 3×), `render()` beginnt mit `setTransform(RS…)`. Welt-Cache `WC` in `WC_S` (max. 2×), Hintergrund hochaufgelöst über `bgImg()`. `render()` läuft nur, wenn ein `tick()` lief.
